@@ -1,0 +1,12 @@
+{
+  "api": 2,
+  "title": "Journal",
+  "commands": [
+    {
+      "id": "write",
+      "label": "Write in the journal",
+      "asks": "write",
+      "key": "⌥⌘J"
+    }
+  ]
+}

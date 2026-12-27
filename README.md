@@ -24,3 +24,4 @@ The process reads config from env through the zod schema in `src/infrastructure/
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the devcontainer, the commands and the test layers
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layers, ports, stack, storage and assumptions
 - [docs/DOMAIN_LANGUAGE.md](docs/DOMAIN_LANGUAGE.md) for the words everything uses
+- [journal-panel/README.md](journal-panel/README.md) for the copy of the journal panel, which is not part of the bot
