@@ -8,6 +8,9 @@ import type {
   JournalWriter,
   LinearWriter,
   MessageSender,
+  OpenIssue,
+  SortRecordStore,
+  SplitRequest,
   ThoughtSplitter,
   Transcriber,
   VaultWriter,
@@ -17,7 +20,13 @@ import { dayOf } from "../../src/domain/day.ts";
 import type { Entry } from "../../src/domain/entry.ts";
 import type { Event } from "../../src/domain/event.ts";
 import { renderEntry } from "../../src/domain/raw-daily-file.ts";
-import type { Thought } from "../../src/domain/thought.ts";
+import type { Landing, SortRecord } from "../../src/domain/sort-record.ts";
+import type {
+  JournalThought,
+  LinearThought,
+  Thought,
+  VaultThought,
+} from "../../src/domain/thought.ts";
 
 /** Parses a Singapore wall-clock time such as `2026-09-22 12:50`. */
 export function singapore(local: string): Date {
@@ -105,24 +114,127 @@ export class FakeEventLog implements EventLog {
 export class FakeThoughtSplitter implements ThoughtSplitter {
   /** What the next split returns. Scenarios set it instead of relying on an LLM. */
   thoughts: Thought[] = [];
+  /** Set to make the next split fail, as a logged-out CLI would. */
+  failure: Error | undefined;
+  readonly requests: SplitRequest[] = [];
 
-  async split(): Promise<Thought[]> {
+  async split(request: SplitRequest): Promise<Thought[]> {
+    this.requests.push(request);
+    if (this.failure !== undefined) throw this.failure;
     return this.thoughts;
   }
 }
 
-class FakeThoughtWriter {
-  readonly written: Thought[] = [];
+/** A repo folder with one file per day, like the vault journal or the journal repo. */
+class FakeDailyFileWriter<T extends Thought> {
+  readonly written: { day: Day; thought: T }[] = [];
+  private readonly fileOf: (day: Day) => string;
 
-  async write(thought: Thought): Promise<void> {
-    this.written.push(thought);
+  constructor(fileOf: (day: Day) => string) {
+    this.fileOf = fileOf;
+  }
+
+  async write(day: Day, thought: T): Promise<Landing> {
+    this.written.push({ day, thought });
+    return { ref: this.fileOf(day) };
+  }
+
+  async remove(day: Day, thought: T): Promise<void> {
+    const index = this.written.findIndex(
+      (written) => written.day === day && written.thought.text === thought.text,
+    );
+    if (index !== -1) this.written.splice(index, 1);
   }
 }
 
-export class FakeVaultWriter extends FakeThoughtWriter implements VaultWriter {}
-export class FakeLinearWriter
-  extends FakeThoughtWriter
-  implements LinearWriter {}
+export class FakeVaultWriter
+  extends FakeDailyFileWriter<VaultThought>
+  implements VaultWriter
+{
+  constructor() {
+    super((day) => `journal/${day}.md`);
+  }
+}
+
 export class FakeJournalWriter
-  extends FakeThoughtWriter
-  implements JournalWriter {}
+  extends FakeDailyFileWriter<JournalThought>
+  implements JournalWriter
+{
+  constructor() {
+    super((day) => `${day}.md`);
+  }
+}
+
+type FakeIssue = {
+  identifier: string;
+  title: string;
+  body: string;
+  labels: string[];
+};
+
+/** Linear in memory. Issues number from 1 per team, as a fresh team would. */
+export class FakeLinearWriter implements LinearWriter {
+  /** The open issues the splitter is shown. */
+  open: OpenIssue[] = [];
+  readonly issues: FakeIssue[] = [];
+  readonly comments: { issue: string; body: string }[] = [];
+  private readonly commentIds = new Map<
+    string,
+    { issue: string; body: string }
+  >();
+  private readonly counters = { LIFE: 0, ENG: 0 };
+
+  async openIssues(): Promise<OpenIssue[]> {
+    return this.open;
+  }
+
+  async write(_day: Day, thought: LinearThought): Promise<Landing> {
+    const { target } = thought;
+    if (target.kind === "comment") {
+      const comment = { issue: target.issue, body: thought.text };
+      this.comments.push(comment);
+      const commentId = `comment-${this.comments.length}`;
+      this.commentIds.set(commentId, comment);
+      return { ref: target.issue, commentId };
+    }
+    const team =
+      target.kind === "issue" && target.team === "engineering" ? "ENG" : "LIFE";
+    this.counters[team] += 1;
+    const identifier = `${team}-${this.counters[team]}`;
+    this.issues.push({
+      identifier,
+      title: thought.title,
+      body: thought.text,
+      labels: target.kind === "unsorted" ? ["Unsorted"] : [],
+    });
+    return { ref: identifier };
+  }
+
+  async remove(_day: Day, _thought: LinearThought, landing: Landing) {
+    if (landing.commentId !== undefined) {
+      const comment = this.commentIds.get(landing.commentId);
+      if (comment !== undefined) {
+        this.comments.splice(this.comments.indexOf(comment), 1);
+      }
+      return;
+    }
+    const index = this.issues.findIndex(
+      (issue) => issue.identifier === landing.ref,
+    );
+    if (index !== -1) this.issues.splice(index, 1);
+  }
+}
+
+export class FakeSortRecordStore implements SortRecordStore {
+  private readonly records = new Map<Day, SortRecord>();
+
+  async read(day: Day): Promise<SortRecord | undefined> {
+    const record = this.records.get(day);
+    // A copy, as a file would give, so a use case cannot edit what is stored.
+    return record === undefined ? undefined : structuredClone(record);
+  }
+
+  async write(day: Day, record: SortRecord): Promise<void> {
+    this.records.set(day, structuredClone(record));
+  }
+}

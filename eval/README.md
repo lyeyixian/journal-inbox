@@ -6,6 +6,8 @@ Real raw daily files with hand-labelled routing, scored against the real Thought
 pnpm eval
 ```
 
+It runs Claude Code in the vault that `VAULT_DIR` names, read from `.env`, so the wikilinks it guesses are real.
+
 ## Case format
 
 One folder per day under `cases/`, named after the day.
@@ -15,7 +17,10 @@ cases/
   2026-09-22/
     entries.md      the raw daily file, copied as is
     expected.json   what a human said each thought should have become
+    events.jsonl    optional, the day's events log, so the splitter knows if it was an office day
 ```
+
+A hand-checked sort run becomes a case by copying `entries.md` and `events.jsonl` from its day folder and writing `expected.json` from its `sort.json`, with any correction applied.
 
 `expected.json` is a list of thoughts. `text` is a short label for a human reading the report, and `destination` is `vault`, `linear` or `journal`.
 

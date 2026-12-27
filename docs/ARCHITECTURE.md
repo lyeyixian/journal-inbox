@@ -16,14 +16,14 @@ flowchart LR
 
 | Layer | Holds | May import |
 | --- | --- | --- |
-| `src/domain` | Entry, Thought, Slot, Rule, Prompt, Day, Pause as plain types, plus pure functions such as "given this event, this day and this time, which slot fires". The prompt table is `SLOTS` in `slot.ts` and `RULES` in `rule.ts`. Day state is a fold over the day's events and is never stored separately. | Nothing. No packages, no Node built-ins. |
+| `src/domain` | Entry, Thought, Slot, Rule, Prompt, Day, Pause, Correction and the sort record as plain types, plus pure functions such as "given this event, this day and this time, which slot fires". The prompt table is `SLOTS` in `slot.ts` and `RULES` in `rule.ts`. Day state is a fold over the day's events and is never stored separately. | Nothing. No packages, no Node built-ins. |
 | `src/application` | The use cases and the port interfaces they depend on. | Domain. |
 | `src/infrastructure` | One adapter per port, plus the env config loader. | Application and domain. |
-| `src/entrypoints` | The Hono server, the worker loop and the sort cli. `main.ts` is the only file that knows which adapter fills which port. | Everything. |
+| `src/entrypoints` | The Hono server, the worker loop and the sort cli. `main.ts` and `cli/sort.ts` are the only files that know which adapter fills which port. | Everything. |
 
 ## Use cases and ports
 
-Use cases live in application and reach the outside world only through ports. Each port has one adapter in infrastructure, and one fake in `test/harness/fakes.ts`. The acceptance suite runs the use cases against those fakes alone, see [DEVELOPMENT.md](DEVELOPMENT.md). Solid arrows are what a use case depends on. Dotted lines pair a port with its adapter. RecordEntry, HandleEvent and SendPrompt exist. The rest are a reading of the tickets, and the real imports win when they disagree.
+Use cases live in application and reach the outside world only through ports. Each port has one adapter in infrastructure, and one fake in `test/harness/fakes.ts`. The acceptance suite runs the use cases against those fakes alone, see [DEVELOPMENT.md](DEVELOPMENT.md). Solid arrows are what a use case depends on. Dotted lines pair a port with its adapter. RecordEntry, HandleEvent, SendPrompt, SortDay and SendReport exist. Transcriber has no use case yet.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,6 @@ flowchart LR
     HE[HandleEvent]
     SP[SendPrompt]
     SD[SortDay]
-    AC[ApplyCorrection]
     SR[SendReport]
   end
   subgraph ports
@@ -45,6 +44,7 @@ flowchart LR
     VaultWriter
     LinearWriter
     JournalWriter
+    SortRecordStore
   end
   subgraph infrastructure
     SystemClock
@@ -55,13 +55,13 @@ flowchart LR
     Vault[vault repo]
     Linear[Linear SDK]
     Journal[journal repo]
+    FS2[filesystem sort record]
   end
   RE --> EntryStore & EventLog & Clock
   HE --> EventLog & Clock
   SP --> MessageSender & EventLog & Clock
-  SD --> EntryStore & ThoughtSplitter & VaultWriter & LinearWriter & JournalWriter
-  AC --> MessageSender & VaultWriter & LinearWriter & JournalWriter
-  SR --> MessageSender
+  SD --> EntryStore & EventLog & ThoughtSplitter & VaultWriter & LinearWriter & JournalWriter & SortRecordStore
+  SR --> MessageSender & SortRecordStore
   Clock -.- SystemClock
   MessageSender -.- grammY
   Transcriber -.- Groq
@@ -71,9 +71,10 @@ flowchart LR
   VaultWriter -.- Vault
   LinearWriter -.- Linear
   JournalWriter -.- Journal
+  SortRecordStore -.- FS2
 ```
 
-All nine ports are in `src/application/ports.ts`.
+All ten ports are in `src/application/ports.ts`.
 
 Telegram is also the way in. `src/infrastructure/telegram/telegram-listener.ts` is not behind a port: it listens for messages with grammY and calls RecordEntry, and the worker starts and stops it. Ports are for what use cases call. The listener calls a use case, like the api does for events.
 
@@ -85,9 +86,24 @@ Telegram is also the way in. `src/infrastructure/telegram/telegram-listener.ts` 
 | EntryStore | Appends entries to the raw daily file and reads it back. |
 | EventLog | Appends events to the day's log and reads them back. |
 | ThoughtSplitter | Splits a raw daily file into thoughts, each with a destination. |
-| VaultWriter | Writes a thought to the vault repo. |
-| LinearWriter | Writes a thought to Linear. |
-| JournalWriter | Writes a thought to the journal repo. |
+| VaultWriter | Writes a thought to the vault repo, and takes it back for a correction. |
+| LinearWriter | Writes a thought to Linear as an issue or a comment, takes it back, and lists open issues. |
+| JournalWriter | Writes a thought to the journal repo, and takes it back. |
+| SortRecordStore | Reads and writes the sort record in the day folder. |
+
+## The sort run
+
+SortDay runs for one day. It reads the raw daily file and pulls out the corrections, which are entries like `LIFE-52 should be vault`. Each correction moves a thought in the most recent sort record that holds it, up to a week back. The writer that holds it takes it back and the new one writes it to that same day. The rest of the entries go to the ThoughtSplitter in one call, along with the office day from the events log and Linear's open issues. Each thought then goes to its writer. A comment on an issue that is not open becomes a new issue instead. The run rewrites `sort.json` after every thought, and a day that already has one is left alone, so a run that dies halfway never writes a thought twice when run again. If the splitter fails, every entry goes to Linear as an Unsorted issue, since the run could not place any of them.
+
+The splitter adapter runs `claude -p` inside the vault folder with only the Read, Glob and Grep tools, so it can read the role and project notes when it picks a wikilink. `--json-schema` pins the output to the zod schema in `claude-code-splitter.ts`. The prompt is in `splitter-prompt.ts`, tuned against the eval set.
+
+| Destination | Where a thought lands |
+| --- | --- |
+| Vault | A `- HH:MM` bullet in the vault's `journal/<day>.md`, with `→ [[note]]` when the splitter guessed a role or project note. It goes above `## Folded` and sets `folded: false`. Left uncommitted. |
+| Linear | A new issue with the thought as its body, Personal Life or Engineering. A comment instead when it matches an open issue. A Personal Life issue labelled Unsorted when the splitter could not place it. |
+| Journal | A `## HH:MM` block in the journal repo's `<day>.md`. Left uncommitted. |
+
+SendReport sends one line built from the day's `sort.json`, like `sorted: 3 to vault, 1 Linear issue LIFE-52, 2 personal; moved LIFE-40 to vault`. For the first two weeks `pnpm sort <day>` runs both by hand. The worker schedules them only once the eval set says the splitter is right often enough.
 
 ## One process, three entrypoints
 
@@ -160,7 +176,7 @@ Plain files in a Docker volume, no database.
     entries.md          the raw daily file
     events.jsonl        append-only, one JSON object per line
     audio/              OGG files
-    sort.json           the sort record, written by the sort run
+    sort.json           the sort record, one line per thought with where it landed
 ```
 
 `entries.md` is the permanent record and is only ever appended to. Each entry is a heading with the Singapore wall-clock time it arrived and, once prompts land, the slot it answers, then the message.

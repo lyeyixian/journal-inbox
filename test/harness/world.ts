@@ -1,4 +1,4 @@
-// Every acceptance scenario starts from a world: all nine ports filled with fakes,
+// Every acceptance scenario starts from a world: every port filled with a fake,
 // a clock it can set, and every use case wired. A new scenario needs nothing else.
 
 import {
@@ -14,12 +14,18 @@ import {
   type SendPrompt,
 } from "../../src/application/send-prompt.ts";
 import {
+  createSendReport,
+  type SendReport,
+} from "../../src/application/send-report.ts";
+import { createSortDay, type SortDay } from "../../src/application/sort-day.ts";
+import {
   FakeClock,
   FakeEntryStore,
   FakeEventLog,
   FakeJournalWriter,
   FakeLinearWriter,
   FakeMessageSender,
+  FakeSortRecordStore,
   FakeThoughtSplitter,
   FakeTranscriber,
   FakeVaultWriter,
@@ -38,6 +44,7 @@ export function createWorld() {
   const vault = new FakeVaultWriter();
   const linear = new FakeLinearWriter();
   const journal = new FakeJournalWriter();
+  const sortRecords = new FakeSortRecordStore();
 
   // Use cases hold no state of their own. Wiring them again over the same fakes
   // is what a container restart does to the process, with the data volume kept.
@@ -52,6 +59,16 @@ export function createWorld() {
         eventLog,
         ownerId: OWNER_ID,
       }),
+      sortDay: createSortDay({
+        entryStore,
+        eventLog,
+        thoughtSplitter,
+        vault,
+        linear,
+        journal,
+        sortRecords,
+      }),
+      sendReport: createSendReport({ sortRecords, messageSender }),
     };
   }
   let useCases = wire();
@@ -59,6 +76,8 @@ export function createWorld() {
     useCases.handleEvent(eventName);
   const sendPrompt: SendPrompt = (slotName) => useCases.sendPrompt(slotName);
   const recordEntry: RecordEntry = (message) => useCases.recordEntry(message);
+  const sortDay: SortDay = (day) => useCases.sortDay(day);
+  const sendReport: SendReport = (day) => useCases.sendReport(day);
 
   return {
     clock,
@@ -70,9 +89,12 @@ export function createWorld() {
     vault,
     linear,
     journal,
+    sortRecords,
     handleEvent,
     sendPrompt,
     recordEntry,
+    sortDay,
+    sendReport,
     /** Starts the process again. Only what the fakes hold survives, as only the data volume does. */
     restart(): void {
       useCases = wire();

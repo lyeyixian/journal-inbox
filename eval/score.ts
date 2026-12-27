@@ -3,13 +3,25 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type { ThoughtSplitter } from "../src/application/ports.ts";
-import type { Destination, Thought } from "../src/domain/thought.ts";
+import { dayStateFrom } from "../src/domain/day.ts";
+import type { Destination } from "../src/domain/thought.ts";
+import { ClaudeCodeSplitter } from "../src/infrastructure/claude-code/claude-code-splitter.ts";
+import { FileEventLog } from "../src/infrastructure/event-log/file-event-log.ts";
 
 const DESTINATIONS: readonly Destination[] = ["vault", "linear", "journal"];
 const casesDir = path.join(import.meta.dirname, "cases");
 
-type Case = { name: string; entries: string; expected: Thought[] };
+/** A thought as a label or a split gives it. Only the destination is scored. */
+type Labelled = { text: string; destination: Destination };
+
+// Each case folder is named after its day, so the cases folder reads like the
+// data dir and a case may carry the day's events.jsonl for the office day.
+type Case = {
+  name: string;
+  entries: string;
+  officeDay: boolean;
+  expected: Labelled[];
+};
 
 async function loadCases(): Promise<Case[]> {
   const names = (await readdir(casesDir, { withFileTypes: true }))
@@ -20,30 +32,27 @@ async function loadCases(): Promise<Case[]> {
     names.map(async (name) => ({
       name,
       entries: await readFile(path.join(casesDir, name, "entries.md"), "utf8"),
+      officeDay: dayStateFrom(await new FileEventLog(casesDir).read(name))
+        .officeDay,
       expected: JSON.parse(
         await readFile(path.join(casesDir, name, "expected.json"), "utf8"),
-      ) as Thought[],
+      ) as Labelled[],
     })),
   );
 }
 
-function countByDestination(thoughts: Thought[]): Record<Destination, number> {
+function countByDestination(thoughts: Labelled[]): Record<Destination, number> {
   const counts = { vault: 0, linear: 0, journal: 0 };
   for (const thought of thoughts) counts[thought.destination] += 1;
   return counts;
 }
 
-export function casePasses(expected: Thought[], actual: Thought[]): boolean {
+export function casePasses(expected: Labelled[], actual: Labelled[]): boolean {
   const want = countByDestination(expected);
   const got = countByDestination(actual);
   return DESTINATIONS.every(
     (destination) => want[destination] === got[destination],
   );
-}
-
-function createSplitter(): ThoughtSplitter {
-  // ENG-61 builds the Claude Code adapter and wires it here.
-  throw new Error("The ThoughtSplitter adapter is not built yet.");
 }
 
 async function main(): Promise<void> {
@@ -53,10 +62,17 @@ async function main(): Promise<void> {
     return;
   }
 
-  const splitter = createSplitter();
+  const vaultDir = process.env.VAULT_DIR;
+  if (!vaultDir) throw new Error("Set VAULT_DIR to the experience vault.");
+  const splitter = new ClaudeCodeSplitter(vaultDir);
   let passed = 0;
-  for (const { name, entries, expected } of cases) {
-    const actual = await splitter.split(entries);
+  for (const { name, entries, officeDay, expected } of cases) {
+    // Cases are labelled without open issues, so the splitter sees none.
+    const actual = await splitter.split({
+      rawDailyFile: entries,
+      officeDay,
+      openIssues: [],
+    });
     if (casePasses(expected, actual)) {
       passed += 1;
       continue;

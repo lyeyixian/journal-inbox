@@ -66,3 +66,9 @@ export function dayStateFrom(events: readonly Event[]): DayState {
     ? { officeDay, firedSlots }
     : { officeDay, firedSlots, openPrompt };
 }
+
+export function dayBefore(day: Day): Day {
+  const noon = new Date(`${day}T12:00:00Z`);
+  noon.setUTCDate(noon.getUTCDate() - 1);
+  return noon.toISOString().slice(0, 10);
+}

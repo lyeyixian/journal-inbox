@@ -59,6 +59,16 @@ Log Claude Code in once. The credentials persist in the `claude-credentials` vol
 docker compose exec journal-inbox claude
 ```
 
+## Sorting a day by hand
+
+The sort run is not scheduled yet. Each morning, sort the day before and check what it did:
+
+```sh
+docker compose exec journal-inbox node dist/entrypoints/cli/sort.js 2026-09-22
+```
+
+It prints the report line and sends it to Telegram. `sort.json` in the day folder says where each thought landed. Vault and journal changes sit uncommitted in their repos, so `git diff` in each shows them. A correction sent to the bot today, like `LIFE-52 should be vault`, moves the thought when today is sorted tomorrow. Running the same day again does nothing.
+
 ## Updating
 
 There is no pipeline. Deploys are a pull and a rebuild on the server:
