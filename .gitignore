@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 data
+
+# Eval cases hold real journal days, and this repository is public.
+eval/cases/*
+!eval/cases/.gitkeep
