@@ -6,16 +6,17 @@ This repository is public, so two files differ from the running panel. `server.t
 
 ## Copy the next finished version
 
-Only committed files are copied. From the root of this repository, on the home server:
+Only committed files are copied. `server.ts` and `manifest.json` are left as they are here, so the private versions never enter this repository. From the root of this repository, on the home server:
 
 ```sh
 panel=/path/to/personal-workspace   # set this
 git -C "$panel" log -1 --format=%H -- journal   # name this commit in the pull request
-git rm -rq journal-panel ':!journal-panel/README.md'
-git -C "$panel" archive HEAD:journal | tar -x -C journal-panel
+git rm -rq journal-panel ':!journal-panel/README.md' ':!journal-panel/server.ts' ':!journal-panel/manifest.json'
+git -C "$panel" archive HEAD:journal | tar -x -C journal-panel --exclude=server.ts --exclude=manifest.json
 git add journal-panel
-git diff --cached journal-panel/server.ts journal-panel/manifest.json   # reapply real changes by hand
-git checkout HEAD -- journal-panel/server.ts journal-panel/manifest.json
+# Compare the two files left out. Edit in real changes by hand, without private details, then git add them.
+git -C "$panel" show HEAD:journal/server.ts | diff journal-panel/server.ts - || true
+git -C "$panel" show HEAD:journal/manifest.json | diff journal-panel/manifest.json - || true
 git status
 node --test journal-panel/tests/*.test.ts
 ```
