@@ -8,7 +8,7 @@ label=com.journal-inbox.unlock-watcher
 support="$HOME/Library/Application Support/journal-inbox"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 log="$HOME/Library/Logs/journal-inbox-unlock-watcher.log"
-url="${JOURNAL_INBOX_URL:-https://journal-inbox.taila5aaaf.ts.net}"
+url="${JOURNAL_INBOX_URL:?set it to the address of the journal-inbox server}"
 
 if [[ -z "${EVENT_INTAKE_SECRET:-}" ]]; then
   read -rsp "EVENT_INTAKE_SECRET from the server's .env: " EVENT_INTAKE_SECRET

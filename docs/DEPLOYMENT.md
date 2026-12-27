@@ -9,17 +9,17 @@ The server needs Docker, your user in the `docker` group, and an SSH key registe
 Tailscale then publishes the container on the tailnet as a Tailscale Service with HTTPS. The order matters:
 
 1. In the admin console under Services, create a service named `journal-inbox` on `tcp:443`.
-2. In the access controls, allow `tag:server` to host it and grant your devices access to `svc:journal-inbox`. Copy whatever the `yx-budget` service has.
+2. In the access controls, allow `tag:server` to host it and grant your devices access to `svc:journal-inbox`. Copy whatever another service of yours has.
 3. On the server:
    ```sh
    tailscale serve --bg --service=svc:journal-inbox --https=443 http://127.0.0.1:8080
    ```
-4. Back in the console, open the service and approve `lyeyixian-mbp-intel` as its host. If the host is not listed, run `tailscale serve clear svc:journal-inbox` and repeat step 3, then reload the page.
+4. Back in the console, open the service and approve your server as its host. If the host is not listed, run `tailscale serve clear svc:journal-inbox` and repeat step 3, then reload the page.
 
 The serve config lives in Tailscale, not in the repo, so a fresh server needs steps 3 and 4 again. Once approved:
 
 ```sh
-curl https://journal-inbox.taila5aaaf.ts.net/health
+curl https://journal-inbox.<tailnet>.ts.net/health
 ```
 
 ## The MacBook
@@ -27,7 +27,7 @@ curl https://journal-inbox.taila5aaaf.ts.net/health
 The MacBook tells the server when its screen unlocks, which is what sends the after-shower prompt. `devices/mac/unlock-watcher.swift` listens for the unlock and posts `mac_unlocked` to event intake. `devices/mac/install.sh` compiles it, writes a launchd agent that keeps it running, and loads the agent. It needs the Xcode command line tools for `swiftc`, and Tailscale connected.
 
 ```sh
-devices/mac/install.sh     # asks for EVENT_INTAKE_SECRET from the server's .env
+JOURNAL_INBOX_URL='https://journal-inbox.<tailnet>.ts.net' devices/mac/install.sh     # asks for EVENT_INTAKE_SECRET from the server's .env
 tail -f ~/Library/Logs/journal-inbox-unlock-watcher.log
 ```
 
@@ -64,12 +64,12 @@ docker compose exec journal-inbox claude
 There is no pipeline. Deploys are a pull and a rebuild on the server:
 
 ```sh
-ssh lyeyixian@lyeyixian-mbp-intel
+ssh <user>@<server>
 cd ~/repo/journal-inbox
 git pull
 docker compose up -d --build
 docker compose ps                       # Up (healthy) within a minute
-curl https://journal-inbox.taila5aaaf.ts.net/health
+curl https://journal-inbox.<tailnet>.ts.net/health
 docker compose logs -f                  # watch the first minute
 ```
 
