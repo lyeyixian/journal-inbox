@@ -1,0 +1,21 @@
+name: check
+
+# No path filter: GitHub leaves a skipped required check pending, which blocks the merge.
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  # The ruleset on main requires a check named "check". Rename the job and the rule together.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: node --test journal-panel/tests/*.test.ts
