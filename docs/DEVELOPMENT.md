@@ -6,6 +6,8 @@ Claude Code credentials live in a named volume mounted at `/home/node/.claude`, 
 
 The scripts are in `package.json`. `pnpm check` runs format, lint, typecheck and tests. Run it before every commit.
 
+GitHub runs `pnpm check` and `node --test journal-panel/tests/*.test.ts` on every pull request, from `.github/workflows/check.yml`. A ruleset blocks a merge into `main` until that `check` job passes. The contract tests need real tokens, so run them by hand.
+
 ## Tests
 
 `pnpm test` is the trusted suite. If it passes, the app works. It runs in under ten seconds, and the script kills it if it does not. It never opens a socket and never reads the real clock, and the only files it touches are in a temp folder the file adapters' unit tests make and remove, so it is safe to run anywhere.
