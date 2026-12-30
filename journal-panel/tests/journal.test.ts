@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -114,4 +114,37 @@ test("only the owner can open the folder and the file", async () => {
   assert.equal(statSync(place).mode & 0o777, 0o700);
   assert.equal(statSync(join(place, "journal.db")).mode & 0o777, 0o600);
   assert.deepEqual(readdirSync(place), ["journal.db"]);
+});
+
+// Check 12: the time of the last save, in a folder of its own, for the evening reminder to read.
+test("each save writes its time, and nothing else, to the last-save folder", async () => {
+  const lastSave = join(mkdtempSync(join(tmpdir(), "last-save-")), "made-on-first-save");
+  const place = folder();
+  const on = (iso: string) => journalIn(place, clock(iso), lastSave);
+  const written = () => readFileSync(join(lastSave, "last-save.json"), "utf8");
+  await on("2026-12-30T13:14:05Z").save(words("a", "Made-up words."));
+  assert.equal(written(), '{"savedAt":"2026-12-30T21:14:05+08:00"}');
+  await on("2026-12-30T16:00:09Z").save(words("b", "More made-up words."));
+  assert.equal(written(), '{"savedAt":"2026-12-31T00:00:09+08:00"}');
+  assert.deepEqual(readdirSync(lastSave), ["last-save.json"]);
+});
+
+test("words that are kept but not saved write no time", async () => {
+  const lastSave = mkdtempSync(join(tmpdir(), "last-save-"));
+  const journal = journalIn(folder(), Date.now, lastSave);
+  await journal.keep(words("a", "Half a made-up thought"));
+  await assert.rejects(journal.save(words("a", "  ")), /Nothing to save/);
+  assert.deepEqual(readdirSync(lastSave), []);
+});
+
+test("a time that cannot be written leaves the entry saved, and only the log says so", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  // A file where the folder should be, so the write fails.
+  const lastSave = join(mkdtempSync(join(tmpdir(), "last-save-")), "blocked");
+  writeFileSync(lastSave, "");
+  const journal = journalIn(folder(), clock("2026-12-30T13:14:05Z"), lastSave);
+  assert.deepEqual(await journal.save(words("a", "Made-up words.")), { day: "2026-12-30", time: "21:14" });
+  assert.deepEqual(await texts(journal), ["Made-up words."]);
+  assert.equal(log.mock.callCount(), 1);
+  assert.doesNotMatch(log.mock.calls[0].arguments.join(" "), /Made-up words/);
 });

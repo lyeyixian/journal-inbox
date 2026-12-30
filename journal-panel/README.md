@@ -2,7 +2,7 @@
 
 A copy of the finished Infinitary panel for writing journal entries. It is separate from the event service in this repository: it is left out of that service's image and `pnpm check`, and nothing runs from this copy. GitHub runs its tests on every pull request. The running panel lives in the Infinitary Personal workspace, in `journal/`. Entries are not in this repository.
 
-This repository is public, so two files differ from the running panel. `server.ts` names a placeholder data folder, and `manifest.json` has no `origin`.
+This repository is public, so two files differ from the running panel. `server.ts` names placeholder folders, and `manifest.json` has no `origin`.
 
 ## Copy the next finished version
 

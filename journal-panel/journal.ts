@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { stamp } from "./entry.ts";
+import { moment, stamp } from "./entry.ts";
 
 export type Words = { id: string; text: string; zone?: string };
 export type When = { day: string; time: string };
@@ -44,8 +44,27 @@ function inOneWrite<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
-/** The journal kept in one folder. The clock is handed in, so a test can write at any time. */
-export function journalIn(folder: string, now: () => number = Date.now) {
+/**
+ * Writes the time of a save, and nothing else, for a reader that must never see an entry.
+ * The file is replaced whole by a rename, so a reader never finds half of it.
+ * A failure only goes to the log: the entry is already saved.
+ */
+function noteSave(folder: string, at: number) {
+  try {
+    mkdirSync(folder, { recursive: true });
+    const file = `${folder}/last-save.json`;
+    writeFileSync(`${file}.tmp`, JSON.stringify({ savedAt: moment(at) }));
+    renameSync(`${file}.tmp`, file);
+  } catch (error) {
+    console.error("The entry is saved, but the time of the save was not written.", error);
+  }
+}
+
+/**
+ * The journal kept in one folder. The clock is handed in, so a test can write at any time.
+ * With a last-save folder, each save also notes its time there.
+ */
+export function journalIn(folder: string, now: () => number = Date.now, lastSaveFolder?: string) {
   let db: DatabaseSync | undefined;
   const journal = () => (db ??= open(folder));
   return {
@@ -69,7 +88,7 @@ export function journalIn(folder: string, now: () => number = Date.now) {
       const words = text.trim();
       if (words === "") throw new Error("Nothing to save");
       const db = journal();
-      return inOneWrite(db, () => {
+      const when = inOneWrite(db, () => {
         // The same id and words sent twice are one entry. The same id with other words is a second one.
         const first = saved(db, draft);
         const id = first === undefined || first.words === words ? draft : `${draft}-${createHash("sha256").update(words).digest("hex").slice(0, 12)}`;
@@ -82,6 +101,8 @@ export function journalIn(folder: string, now: () => number = Date.now) {
         const { day, time } = saved(db, id) as When;
         return { day, time };
       });
+      if (lastSaveFolder) noteSave(lastSaveFolder, now());
+      return when;
     },
     /** One day's entries, first to last, with the nearest days before and after it that have any. */
     day: async (input: unknown): Promise<Day> => {
