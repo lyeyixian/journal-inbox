@@ -12,3 +12,8 @@ export interface EventLog {
   append(event: Event): Promise<void>;
   read(day: Day): Promise<Event[]>;
 }
+
+export interface LastSave {
+  /** When the owner last saved in the journal panel, if that can be read. */
+  read(): Promise<Date | undefined>;
+}
