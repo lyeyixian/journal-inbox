@@ -12,9 +12,6 @@ services:
       - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
     volumes:
       - data:/data
-      - ${VAULT_REPO:?set VAULT_REPO}:/vault
-      - ${JOURNAL_REPO:?set JOURNAL_REPO}:/journal
-      - claude-credentials:/home/node/.claude
     healthcheck:
       test:
         - CMD
@@ -28,4 +25,3 @@ services:
 
 volumes:
   data:
-  claude-credentials:

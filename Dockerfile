@@ -1,21 +1,18 @@
 # syntax=docker/dockerfile:1
 
-# Shared by every stage, so dev and production never differ in Node, pnpm,
-# system packages or Claude Code version.
+# Shared by every stage, so dev and production never differ in Node or pnpm.
 FROM node:24-bookworm-slim AS base
-ARG CLAUDE_CODE_VERSION=2.1.274
-# The version is pinned above, so the CLI must not update itself.
-ENV CLAUDE_CONFIG_DIR=/home/node/.claude DISABLE_AUTOUPDATER=1
+# Node 24 ships corepack, which runs the pnpm version package.json pins.
+# ca-certificates lets corepack fetch that pnpm over HTTPS. Nothing is installed with npm.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g corepack@latest "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && corepack enable \
-    && mkdir -p /home/node/.claude /data \
-    && chown node:node /home/node/.claude /data
+    && mkdir -p /data \
+    && chown node:node /data
 WORKDIR /app
 
-# What the devcontainer opens. Source is bind-mounted, nothing is copied in.
+# A shell for working inside the container by hand. Nothing in the repo uses it now.
 FROM base AS dev
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client curl less zsh sudo \
