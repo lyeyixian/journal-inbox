@@ -3,8 +3,6 @@ dist
 .env
 data
 .git
-.devcontainer
 test
-eval
 devices
 journal-panel

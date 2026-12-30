@@ -5,8 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 export SMOKE_PORT="${SMOKE_PORT:-18080}"
-# compose.yaml insists on these. The override drops the mounts, so any path will do.
-export VAULT_REPO=/nonexistent JOURNAL_REPO=/nonexistent
 
 compose() {
   docker compose -p journal-inbox-smoke -f compose.yaml -f test/smoke/compose.smoke.yaml "$@"
