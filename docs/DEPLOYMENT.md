@@ -4,6 +4,8 @@
 
 Write `.env` from `.env.example` with real values. `EVENT_INTAKE_SECRET` is a long random string. The MacBook asks for the same value when its unlock watcher is installed.
 
+`LAST_SAVE_DIR` is the folder on the server where the journal panel writes `last-save.json`. It must exist before the start, or Compose refuses to start. The container runs as user id 1000, which must be able to read the folder and the file. `LAST_SAVE_FILE` stays as in the example.
+
 The server needs Docker and your user in the `docker` group. Clone this repo on it, write `.env`, then run the three commands under "Run it" in the [README](../README.md).
 
 Tailscale then publishes the container on the tailnet as a Tailscale Service with HTTPS. The order matters:
@@ -21,6 +23,10 @@ The serve config lives in Tailscale, not in the repo, so a fresh server needs st
 ```sh
 curl https://journal-inbox.<tailnet>.ts.net/health
 ```
+
+## Infinitary
+
+Infinitary runs on the same server and asks the program there, so Tailscale does not publish the MCP port. Add an MCP server at `http://127.0.0.1:8081/mcp`, with the port from `MCP_PORT`. Then add a rule that watches the read-only tool `reminder_due` with no input, and tells only new lines. The owner turns the rule on in Settings. The first look only records where it starts.
 
 ## The MacBook
 
@@ -69,7 +75,7 @@ docker compose logs -f                  # watch the first minute
 
 `up -d --build` rebuilds the image and swaps the container only if the image changed. The `data` volume survives the swap. The Tailscale Service points at the host port, not the container, so nothing there changes.
 
-If `.env` gained a value, add it before `up`, or the process refuses to start and the container restarts in a loop. `docker compose logs` names the missing value.
+If `.env` gained a value, add it before `up`. Without `LAST_SAVE_DIR`, Compose stops and names it. Without any other value, the process refuses to start and the container restarts in a loop, and `docker compose logs` names the missing value.
 
 Old images pile up. `docker image prune -f` now and then.
 
