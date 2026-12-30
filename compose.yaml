@@ -14,6 +14,14 @@ services:
       - "127.0.0.1:${MCP_PORT:-8081}:${MCP_PORT:-8081}"
     volumes:
       - data:/data
+      # The folder, not the file: the panel replaces the file on each save.
+      # A wrong path stops the start, instead of making an empty folder.
+      - type: bind
+        source: ${LAST_SAVE_DIR:?set LAST_SAVE_DIR in .env}
+        target: /last-save
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test:
         - CMD

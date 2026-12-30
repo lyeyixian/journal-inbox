@@ -1,7 +1,7 @@
 // One fake per port in src/application/ports.ts, plus a clock scenarios can set.
 // Every fake keeps what it was given in memory, so a scenario can read it back.
 
-import type { Clock, EventLog } from "../../src/application/ports.ts";
+import type { Clock, EventLog, LastSave } from "../../src/application/ports.ts";
 import type { Day } from "../../src/domain/day.ts";
 import { dayOf } from "../../src/domain/day.ts";
 import type { Event } from "../../src/domain/event.ts";
@@ -37,5 +37,17 @@ export class FakeEventLog implements EventLog {
 
   async read(day: Day): Promise<Event[]> {
     return this.events.filter((event) => dayOf(event.at) === day);
+  }
+}
+
+export class FakeLastSave implements LastSave {
+  private at: Date | undefined;
+
+  savedAt(local: string): void {
+    this.at = singapore(local);
+  }
+
+  async read(): Promise<Date | undefined> {
+    return this.at;
   }
 }
