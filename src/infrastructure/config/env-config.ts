@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const configSchema = z.object({
   PORT: z.coerce.number().int().positive(),
+  MCP_PORT: z.coerce.number().int().positive(),
   DATA_DIR: z.string().min(1),
   EVENT_INTAKE_SECRET: z.string().min(1),
 });

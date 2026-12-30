@@ -7,6 +7,7 @@ import {
 } from "../infrastructure/config/env-config.ts";
 import { FileEventLog } from "../infrastructure/event-log/file-event-log.ts";
 import { createApp } from "./api/app.ts";
+import { createMcpApp } from "./mcp/app.ts";
 
 // The composition root. This is the only place that knows which adapter fills which port.
 function main(): void {
@@ -28,7 +29,19 @@ function main(): void {
     (info) => console.log(`api listening on :${info.port}`),
   );
 
+  const mcpServer = serve(
+    {
+      fetch: createMcpApp({
+        reminderDue: async () => ["2026-01-01 set_time"],
+      }).fetch,
+      port: config.MCP_PORT,
+      hostname: "0.0.0.0",
+    },
+    (info) => console.log(`mcp listening on :${info.port}`),
+  );
+
   const shutdown = () => {
+    mcpServer.close();
     server.close(() => process.exit(0));
   };
   process.on("SIGTERM", shutdown);
