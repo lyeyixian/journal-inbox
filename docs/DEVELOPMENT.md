@@ -10,16 +10,17 @@ pnpm check
 
 The scripts are in `package.json`. `pnpm check` runs format, lint, typecheck and tests. Run it before every commit.
 
-GitHub runs `pnpm check` and `node --test journal-panel/tests/*.test.ts` on every pull request, from `.github/workflows/check.yml`. A ruleset blocks a merge into `main` until that `check` job passes.
+GitHub runs `pnpm check`, `pnpm test:e2e` and `node --test journal-panel/tests/*.test.ts` on every pull request, from `.github/workflows/check.yml`. A ruleset blocks a merge into `main` until that `check` job passes.
 
 ## Tests
 
-`pnpm test` is the trusted suite. It runs in under ten seconds, and the script kills it if it does not. It never opens a socket and never reads the real clock, and the only files it touches are in a temp folder that the file adapters' unit tests make and remove.
+`pnpm test` is the trusted suite. It runs in under ten seconds, and the script kills it if it does not. It never opens a socket and never reads the real clock, and the only files it touches are in temp folders that the tests of the file adapters make and remove.
 
 | Command | What runs | When |
 | --- | --- | --- |
 | `pnpm test` | Acceptance scenarios in `test/acceptance` and unit tests next to the code in `src` | Every commit |
-| `pnpm test:smoke` | `test/smoke/smoke.sh`: builds the image, starts it with Compose, checks health, posts an event, finds it in the log | Before a deploy, or when the Dockerfile or Compose file changes |
+| `pnpm test:e2e` | `test/e2e`: starts the real program on a temporary folder, with a clock that begins at a set time, and asks it over MCP as Infinitary does | Every pull request, from CI |
+| `pnpm test:smoke` | `test/smoke/smoke.sh`: builds the image, starts it with Compose, checks health, asks `reminder_due` before and after a save, posts an event, finds it in the log | Before a deploy, or when the Dockerfile or Compose file changes |
 | `node --test journal-panel/tests/*.test.ts` | Tests of the copy of the journal panel | Every pull request, from CI |
 
 ### Writing a scenario

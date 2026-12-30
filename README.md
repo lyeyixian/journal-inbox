@@ -1,8 +1,8 @@
 # journal-inbox
 
-A small service on the home server that logs events from the owner's devices, such as the MacBook unlocking, into one folder per day. One user, one container.
+A small service on the home server that decides when to remind its owner to write in their journal. It logs events from their devices, such as the MacBook unlocking, and [Infinitary](docs/adr/0001-infinitary-shows-the-reminders.md) asks it if a reminder is due. One user, one container.
 
-The journal itself lives in the journal panel inside Infinitary. This service does not read or store journal entries.
+The journal itself lives in the journal panel inside Infinitary. This service does not read or store journal entries. It reads only the time of the last save.
 
 ## Run it
 
@@ -14,7 +14,7 @@ docker compose up -d --build
 curl http://127.0.0.1:8080/health
 ```
 
-Compose publishes the port on `127.0.0.1` only, so nothing on the LAN or the internet can reach it.
+Compose publishes both ports, `PORT` for events and `MCP_PORT` for Infinitary, on `127.0.0.1` only, so nothing on the LAN or the internet can reach them.
 
 ## Config
 
