@@ -18,10 +18,8 @@ describe("FileEventLog", () => {
       at: new Date("2026-09-21T13:00:00Z"),
     };
     const tuesday = {
-      name: "prompt_sent",
+      name: "mac_unlocked",
       at: new Date("2026-09-22T04:50:00Z"),
-      slotName: "gym",
-      messageId: "1",
     };
     await log.append(monday);
     await log.append(tuesday);

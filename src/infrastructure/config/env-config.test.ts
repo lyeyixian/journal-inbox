@@ -4,31 +4,16 @@ import { ConfigError, loadConfig } from "./env-config.ts";
 const complete = {
   PORT: "8080",
   DATA_DIR: "/data",
-  VAULT_DIR: "/vault",
-  JOURNAL_DIR: "/journal",
-  TELEGRAM_BOT_TOKEN: "token",
-  TELEGRAM_OWNER_ID: "12345",
   EVENT_INTAKE_SECRET: "secret",
-  GROQ_API_KEY: "groq",
-  LINEAR_API_KEY: "linear",
 };
 
 describe("loadConfig", () => {
   it("parses a complete env", () => {
-    expect(loadConfig(complete)).toMatchObject({
+    expect(loadConfig(complete)).toEqual({
       PORT: 8080,
-      TELEGRAM_OWNER_ID: 12345,
+      DATA_DIR: "/data",
+      EVENT_INTAKE_SECRET: "secret",
     });
-  });
-
-  it("points at Telegram unless told otherwise", () => {
-    expect(loadConfig(complete).TELEGRAM_API_ROOT).toBe(
-      "https://api.telegram.org",
-    );
-    expect(
-      loadConfig({ ...complete, TELEGRAM_API_ROOT: "http://127.0.0.1:9" })
-        .TELEGRAM_API_ROOT,
-    ).toBe("http://127.0.0.1:9");
   });
 
   it.each(Object.keys(complete))("refuses to load without %s", (key) => {
@@ -38,7 +23,7 @@ describe("loadConfig", () => {
   });
 
   it("treats an empty value as missing", () => {
-    expect(() => loadConfig({ ...complete, GROQ_API_KEY: "" })).toThrow(
+    expect(() => loadConfig({ ...complete, EVENT_INTAKE_SECRET: "" })).toThrow(
       ConfigError,
     );
   });
