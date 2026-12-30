@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// Two projects, one per test layer. `pnpm test` runs both. See docs/DEVELOPMENT.md.
+// One project per test layer. `pnpm test` runs the first two, `pnpm test:e2e` the
+// third. See docs/DEVELOPMENT.md.
 export default defineConfig({
   test: {
     projects: [
@@ -15,6 +16,12 @@ export default defineConfig({
           name: "acceptance",
           include: ["test/acceptance/**/*.test.ts"],
           setupFiles: ["test/harness/no-network.ts"],
+        },
+      },
+      {
+        test: {
+          name: "e2e",
+          include: ["test/e2e/**/*.test.ts"],
         },
       },
     ],
