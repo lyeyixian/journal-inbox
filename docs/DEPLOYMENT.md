@@ -2,9 +2,9 @@
 
 ## First time
 
-Two values in `.env` come from Telegram. Ask [@BotFather](https://t.me/BotFather) for a new bot and copy its token into `TELEGRAM_BOT_TOKEN`. Ask [@userinfobot](https://t.me/userinfobot) for your own id and put it in `TELEGRAM_OWNER_ID`. The bot answers that account and ignores every other one. Open a chat with the bot and press Start once, or it cannot message you.
+Write `.env` from `.env.example` with real values. `EVENT_INTAKE_SECRET` is a long random string. The MacBook asks for the same value when its unlock watcher is installed.
 
-The server needs Docker, your user in the `docker` group, and an SSH key registered on GitHub for the private vault and journal repositories. Clone them beside this one under `~/repo`. Write `.env` with the real values. Then run the three commands under "Run it" in the [README](../README.md).
+The server needs Docker and your user in the `docker` group. Clone this repo on it, write `.env`, then run the three commands under "Run it" in the [README](../README.md).
 
 Tailscale then publishes the container on the tailnet as a Tailscale Service with HTTPS. The order matters:
 
@@ -24,7 +24,7 @@ curl https://journal-inbox.<tailnet>.ts.net/health
 
 ## The MacBook
 
-The MacBook tells the server when its screen unlocks, which is what sends the after-shower prompt. `devices/mac/unlock-watcher.swift` listens for the unlock and posts `mac_unlocked` to event intake. `devices/mac/install.sh` compiles it, writes a launchd agent that keeps it running, and loads the agent. It needs the Xcode command line tools for `swiftc`, and Tailscale connected.
+The MacBook tells the server when its screen unlocks. `devices/mac/unlock-watcher.swift` listens for the unlock and posts `mac_unlocked` to event intake. `devices/mac/install.sh` compiles it, writes a launchd agent that keeps it running, and loads the agent. It needs the Xcode command line tools for `swiftc`, and Tailscale connected.
 
 ```sh
 JOURNAL_INBOX_URL='https://journal-inbox.<tailnet>.ts.net' devices/mac/install.sh     # asks for EVENT_INTAKE_SECRET from the server's .env
@@ -53,19 +53,13 @@ The reboot case also needs the Docker daemon to start at boot:
 sudo systemctl enable docker
 ```
 
-Log Claude Code in once. The credentials persist in the `claude-credentials` volume.
-
-```sh
-docker compose exec journal-inbox claude
-```
-
 ## Updating
 
-There is no pipeline. Deploys are a pull and a rebuild on the server:
+There is no pipeline. Deploys are a pull and a rebuild on the server, run from the clone of this repo:
 
 ```sh
 ssh <user>@<server>
-cd ~/repo/journal-inbox
+cd <clone of this repo>
 git pull
 docker compose up -d --build
 docker compose ps                       # Up (healthy) within a minute
@@ -73,7 +67,7 @@ curl https://journal-inbox.<tailnet>.ts.net/health
 docker compose logs -f                  # watch the first minute
 ```
 
-`up -d --build` rebuilds the image and swaps the container only if the image changed. The `data` and `claude-credentials` volumes survive the swap. The Tailscale Service points at the host port, not the container, so nothing there changes.
+`up -d --build` rebuilds the image and swaps the container only if the image changed. The `data` volume survives the swap. The Tailscale Service points at the host port, not the container, so nothing there changes.
 
 If `.env` gained a value, add it before `up`, or the process refuses to start and the container restarts in a loop. `docker compose logs` names the missing value.
 
@@ -89,5 +83,4 @@ git checkout <sha>
 docker compose up -d --build
 ```
 
-Return to the branch with `git checkout main` when the fix is in. A rollback leaves the volumes alone, so if the bad commit changed the storage layout, the old code now reads files in the new shape. Check what it wrote before rolling back across one of those.
-
+Return to the branch with `git checkout main` when the fix is in. A rollback leaves the volume alone, so if the bad commit changed the storage layout, the old code now reads files in the new shape. Check what it wrote before rolling back across one of those.
