@@ -6,3 +6,4 @@ services:
       - test/smoke/smoke.env
     ports: !override
       - "127.0.0.1:${SMOKE_PORT}:8080"
+      - "127.0.0.1:${SMOKE_MCP_PORT}:8081"
