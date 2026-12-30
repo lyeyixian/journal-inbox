@@ -3,6 +3,7 @@ import { ConfigError, loadConfig } from "./env-config.ts";
 
 const complete = {
   PORT: "8080",
+  MCP_PORT: "8081",
   DATA_DIR: "/data",
   EVENT_INTAKE_SECRET: "secret",
 };
@@ -11,6 +12,7 @@ describe("loadConfig", () => {
   it("parses a complete env", () => {
     expect(loadConfig(complete)).toEqual({
       PORT: 8080,
+      MCP_PORT: 8081,
       DATA_DIR: "/data",
       EVENT_INTAKE_SECRET: "secret",
     });
