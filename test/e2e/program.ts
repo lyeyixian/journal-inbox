@@ -62,11 +62,13 @@ export async function startProgram(input: { folder: string; now: string }) {
     { name: "infinitary", version: "e2e" },
     { versionNegotiation: { mode: "auto" } },
   );
-  await client.connect(
-    new StreamableHTTPClientTransport(
-      new URL(`http://127.0.0.1:${mcpPort}/mcp`),
-    ),
-  );
+  const url = new URL(`http://127.0.0.1:${mcpPort}/mcp`);
+  await client
+    .connect(new StreamableHTTPClientTransport(url))
+    .catch((error: unknown) => {
+      child.kill("SIGKILL");
+      throw error;
+    });
 
   return {
     api,
